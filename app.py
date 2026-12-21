@@ -31,12 +31,12 @@ templates = Jinja2Templates(
 model = YOLO(str(BASE_DIR / "best.pt"))
 
 
-# Emotion Detection Function
+
 def run_detection(cv_image: np.ndarray):
 
     results = model.predict(
         source=cv_image,
-        conf=0.25,
+        conf=0.05,
         imgsz=640,
         verbose=False
     )
@@ -50,6 +50,10 @@ def run_detection(cv_image: np.ndarray):
     r = results[0]
     detections = []
 
+    print("\n========== MODEL PREDICTION ==========")
+    print("Model Classes:", model.names)
+    print("Number of Boxes:", len(r.boxes))
+
     if r.boxes is not None and len(r.boxes) > 0:
 
         xyxy = r.boxes.xyxy.cpu().numpy()
@@ -59,8 +63,13 @@ def run_detection(cv_image: np.ndarray):
         for (x1, y1, x2, y2), conf, cls in zip(
             xyxy, confs, classes
         ):
+
+            label = model.names[int(cls)]
+
+            print(f"Emotion: {label} | Confidence: {conf:.4f}")
+
             detections.append({
-                "label": model.names[int(cls)],
+                "label": label,
                 "confidence": float(conf),
                 "box": [
                     float(x1),
@@ -70,10 +79,11 @@ def run_detection(cv_image: np.ndarray):
                 ]
             })
 
-    # Draw bounding boxes and emotion labels
+    else:
+        print("No emotion detected!")
+
     annotated = r.plot()
 
-    # Convert image to Base64
     success, buffer = cv2.imencode(".jpg", annotated)
 
     if not success:

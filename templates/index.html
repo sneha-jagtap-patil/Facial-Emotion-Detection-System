@@ -5,128 +5,71 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Facial Emotion Detection</title>
-
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f0f4f8;
-            text-align: center;
-            padding: 30px;
-        }
-
-        .container {
-            max-width: 750px;
-            margin: auto;
-            background: white;
-            padding: 30px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px #0002;
-        }
-
-        h1 {
-            color: #2563eb;
-        }
-
-        button {
-            padding: 12px 24px;
-            margin: 10px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: white;
-            cursor: pointer;
-            font-size: 16px;
-        }
-
-        button:hover {
-            background: #1d4ed8;
-        }
-
-        .reset {
-            background: #64748b;
-        }
-
-        img {
-            max-width: 100%;
-            max-height: 450px;
-            border-radius: 10px;
-            margin: 15px auto;
-        }
-
-        #result {
-            margin-top: 20px;
-            padding: 15px;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 
 <body>
+    <main class="container">
+        <header>
+            <div class="faces" aria-hidden="true"><span>😄</span><span>😢 </span><span>😠</span><span>😲
+                </span><span>😐 </span></div>
+            <h1>Facial Emotion Detection</h1>
+            <p>Upload a photo of a face to see which emotion is detected.</p>
+        </header>
 
-    <div class="container">
+        <div class="grid">
+            <section class="card">
+                <h2>Your image</h2>
+                <input type="file" id="imageInput" accept=".jpg,.jpeg,.png">
+                <label class="drop" for="imageInput">
+                    <span id="hint">📷<br><strong>Click to choose a photo</strong><br>JPG or PNG</span>
+                    <img id="preview" alt="Selected photo" hidden>
+                </label>
+                <div class="buttons">
+                    <button id="detectBtn" onclick="detectEmotion()">Detect emotion</button>
+                    <button class="reset" onclick="resetProject()">Reset</button>
+                </div>
+            </section>
 
-        <h1>Facial Emotion Detection System</h1>
-
-        <h2>Image Upload Detection</h2>
-
-        <p>Upload a facial image to detect emotions.</p>
-
-        <input type="file" id="imageInput" accept=".jpg,.jpeg,.png">
-
-        <br>
-
-        <img id="preview" style="display:none;">
-
-        <br>
-
-        <button id="detectBtn" onclick="detectEmotion()">
-            Detect Emotion
-        </button>
-
-        <button class="reset" onclick="resetProject()">
-            Reset
-        </button>
-
-        <h2>Detection Result</h2>
-
-        <img id="resultImage" style="display:none;">
-
-        <div id="result">Upload an image to start.</div>
-
-    </div>
+            <section class="card">
+                <h2>Detection result</h2>
+                <img id="resultImage" class="result-image" alt="Photo with detected faces" hidden>
+                <div id="result" aria-live="polite">Upload an image to start.</div>
+            </section>
+        </div>
+    </main>
 
     <script>
-
-        const imageInput = document.getElementById("imageInput");
-        const preview = document.getElementById("preview");
-        const resultImage = document.getElementById("resultImage");
-        const result = document.getElementById("result");
-        const detectBtn = document.getElementById("detectBtn");
-
+        const $ = id => document.getElementById(id);
+        const imageInput = $("imageInput"), preview = $("preview"), hint = $("hint"),
+            resultImage = $("resultImage"), result = $("result"), detectBtn = $("detectBtn");
         let previewUrl = null;
 
-        imageInput.addEventListener("change", function () {
-
-            const file = this.files[0];
-
+        function showPreview(file) {
             if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = file ? URL.createObjectURL(file) : null;
+            if (file) preview.src = previewUrl;
+            else preview.removeAttribute("src");
+            preview.hidden = !file;
+            hint.hidden = !!file;
+            resultImage.hidden = true;
+            result.textContent = file ? "Ready. Press “Detect emotion”." : "Upload an image to start.";
+        }
 
-            resultImage.style.display = "none";
-            result.textContent = "";
+        imageInput.addEventListener("change", () => showPreview(imageInput.files[0]));
 
-            if (!file) {
-                preview.style.display = "none";
-                return;
-            }
-
-            previewUrl = URL.createObjectURL(file);
-            preview.src = previewUrl;
-            preview.style.display = "block";
-        });
+        function emojiFor(label) {
+            const name = String(label).toLowerCase();
+            const map = {
+                happ: "😄", sad: "😢", ang: "😠", surpris: "😲",
+                fear: "😨", disgust: "🤢", neutral: "😐", contempt: "😒"
+            };
+            const key = Object.keys(map).find(k => name.includes(k));
+            return key ? map[key] : "🙂";
+        }
 
         async function detectEmotion() {
-
             const file = imageInput.files[0];
-
             if (!file) {
                 result.textContent = "Please select an image first.";
                 return;
@@ -134,73 +77,58 @@
 
             const formData = new FormData();
             formData.append("file", file);
-
-            result.textContent = "Detecting emotion...";
+            result.textContent = "⏳ Detecting emotion...";
             detectBtn.disabled = true;
-            resultImage.style.display = "none";
+            resultImage.hidden = true;
 
             try {
-
-                const response = await fetch("/detect/image", {
-                    method: "POST",
-                    body: formData
-                });
-
+                const response = await fetch("/detect/image", { method: "POST", body: formData });
                 const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.detail || "Detection failed.");
-                }
+                if (!response.ok) throw new Error(data.detail || "Detection failed.");
 
                 resultImage.src = data.image_data;
-                resultImage.style.display = "block";
+                resultImage.hidden = false;
+                result.textContent = data.detections.length ? "" : "No emotion detected.";
 
-                result.textContent = "";
-
-                if (data.detections.length === 0) {
-                    result.textContent = "No emotion detected.";
-                } else {
-
-                    data.detections.forEach((detection, index) => {
-
-                        const p = document.createElement("p");
-
-                        p.textContent =
-                            `Detection ${index + 1}: ` +
-                            `${detection.label} | Confidence: ` +
-                            `${(detection.confidence * 100).toFixed(2)}%`;
-
-                        result.appendChild(p);
-                    });
+                if (data.detections.length) {
+                    const top = data.detections.reduce((a, b) => b.confidence > a.confidence ? b : a);
+                    const face = document.createElement("div");
+                    face.className = "reaction";
+                    face.setAttribute("aria-hidden", "true");
+                    face.textContent = emojiFor(top.label);
+                    result.appendChild(face);
                 }
 
+                data.detections.forEach((d, i) => {
+                    const percent = (d.confidence * 100).toFixed(2);
+                    const item = document.createElement("div");
+                    const row = document.createElement("div");
+                    const name = document.createElement("span");
+                    const score = document.createElement("span");
+                    const bar = document.createElement("progress");
+                    item.className = "item";
+                    row.className = "row";
+                    name.textContent = `Face ${i + 1}: ${d.label}`;
+                    score.textContent = `${percent}%`;
+                    bar.max = 100;
+                    bar.value = percent;
+                    row.append(name, score);
+                    item.append(row, bar);
+                    result.appendChild(item);
+                });
             } catch (error) {
-
                 result.textContent = "Error: " + error.message;
-
             } finally {
-
                 detectBtn.disabled = false;
             }
         }
 
         function resetProject() {
-
             imageInput.value = "";
-            preview.style.display = "none";
-            resultImage.style.display = "none";
-
-            preview.removeAttribute("src");
             resultImage.removeAttribute("src");
-
-            if (previewUrl) URL.revokeObjectURL(previewUrl);
-            previewUrl = null;
-
-            result.textContent = "Upload an image to start.";
+            showPreview(null);
         }
-
     </script>
-
 </body>
 
 </html>
