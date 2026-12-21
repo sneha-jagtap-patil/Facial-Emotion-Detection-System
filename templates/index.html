@@ -2,42 +2,205 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Facial Emotion Detection System</title>
-    <link rel="stylesheet" href="/static/style.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facial Emotion Detection</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f4f8;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 750px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px #0002;
+        }
+
+        h1 {
+            color: #2563eb;
+        }
+
+        button {
+            padding: 12px 24px;
+            margin: 10px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .reset {
+            background: #64748b;
+        }
+
+        img {
+            max-width: 100%;
+            max-height: 450px;
+            border-radius: 10px;
+            margin: 15px auto;
+        }
+
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+        }
+    </style>
 </head>
 
 <body>
+
     <div class="container">
+
         <h1>Facial Emotion Detection System</h1>
 
-        <section class="card">
-            <h2>Image Upload Detection</h2>
-            <form id="upload-form">
-                <input type="file" id="image-input" accept="image/*" required />
-                <button type="submit">Detect</button>
-            </form>
-        </section>
+        <h2>Image Upload Detection</h2>
 
-        <section class="card">
-            <h2>Webcam Detection</h2>
-            <video id="video" autoplay playsinline width="640" height="480"></video>
-            <div class="buttons">
-                <button id="capture-btn" type="button">Capture</button>
-                <button id="detect-cam-btn" type="button" disabled>Detect Captured Frame</button>
-            </div>
-            <canvas id="canvas" width="640" height="480" style="display: none;"></canvas>
-        </section>
+        <p>Upload a facial image to detect emotions.</p>
 
-        <section class="card">
-            <h2>Result</h2>
-            <div id="info"></div>
-            <img id="output-image" alt="Detection result" class="result-image" />
-        </section>
+        <input type="file" id="imageInput" accept=".jpg,.jpeg,.png">
+
+        <br>
+
+        <img id="preview" style="display:none;">
+
+        <br>
+
+        <button id="detectBtn" onclick="detectEmotion()">
+            Detect Emotion
+        </button>
+
+        <button class="reset" onclick="resetProject()">
+            Reset
+        </button>
+
+        <h2>Detection Result</h2>
+
+        <img id="resultImage" style="display:none;">
+
+        <div id="result">Upload an image to start.</div>
+
     </div>
 
-    <script src="/static/script.js"></script>
+    <script>
+
+        const imageInput = document.getElementById("imageInput");
+        const preview = document.getElementById("preview");
+        const resultImage = document.getElementById("resultImage");
+        const result = document.getElementById("result");
+        const detectBtn = document.getElementById("detectBtn");
+
+        let previewUrl = null;
+
+        imageInput.addEventListener("change", function () {
+
+            const file = this.files[0];
+
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+
+            resultImage.style.display = "none";
+            result.textContent = "";
+
+            if (!file) {
+                preview.style.display = "none";
+                return;
+            }
+
+            previewUrl = URL.createObjectURL(file);
+            preview.src = previewUrl;
+            preview.style.display = "block";
+        });
+
+        async function detectEmotion() {
+
+            const file = imageInput.files[0];
+
+            if (!file) {
+                result.textContent = "Please select an image first.";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            result.textContent = "Detecting emotion...";
+            detectBtn.disabled = true;
+            resultImage.style.display = "none";
+
+            try {
+
+                const response = await fetch("/detect/image", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Detection failed.");
+                }
+
+                resultImage.src = data.image_data;
+                resultImage.style.display = "block";
+
+                result.textContent = "";
+
+                if (data.detections.length === 0) {
+                    result.textContent = "No emotion detected.";
+                } else {
+
+                    data.detections.forEach((detection, index) => {
+
+                        const p = document.createElement("p");
+
+                        p.textContent =
+                            `Detection ${index + 1}: ` +
+                            `${detection.label} | Confidence: ` +
+                            `${(detection.confidence * 100).toFixed(2)}%`;
+
+                        result.appendChild(p);
+                    });
+                }
+
+            } catch (error) {
+
+                result.textContent = "Error: " + error.message;
+
+            } finally {
+
+                detectBtn.disabled = false;
+            }
+        }
+
+        function resetProject() {
+
+            imageInput.value = "";
+            preview.style.display = "none";
+            resultImage.style.display = "none";
+
+            preview.removeAttribute("src");
+            resultImage.removeAttribute("src");
+
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+
+            result.textContent = "Upload an image to start.";
+        }
+
+    </script>
+
 </body>
 
 </html>
